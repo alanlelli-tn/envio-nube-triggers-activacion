@@ -1,6 +1,7 @@
 import { data, meta, n, pct } from './content';
 
 const A = data.all;
+const mo = data.monthly;
 const T = [
   {
     d: data.t1,
@@ -100,6 +101,49 @@ function TriggerCard({ t }) {
   );
 }
 
+
+const MESES = ['Ago (26 al 31)', 'Sep', 'Oct', 'Nov'];
+
+function MonthTable({ m, total, rows }) {
+  return (
+    <div className="table-scroll">
+    <table className="compact monthly">
+      <thead>
+        <tr>
+          <th></th>
+          {MESES.map((x) => <th key={x}>{x}</th>)}
+          <th>Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.k}>
+            <th scope="row">{r.k}</th>
+            {r.v.map((x, i) => <td key={i}>{x}</td>)}
+            <td><strong>{r.t}</strong></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    </div>
+  );
+}
+
+function monthRows(m, d, { merchants }) {
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const rows = [
+    { k: 'Views', v: m.views.map(n), t: n(sum(m.views)) },
+    { k: 'Merchants impactados', v: m.merchants.map(n), t: merchants },
+    { k: 'Merchants vistos por primera vez', v: m.newMerchants.map(n), t: n(sum(m.newMerchants)) },
+    { k: 'CTR', v: m.ctr.map((x) => pct(x, 1)), t: pct(m.clicksActivar.concat(m.clicksConocer).reduce((a, b) => a + b, 0), sum(m.views)) },
+    { k: 'Activaciones del mes', v: m.activations.map(n), t: n(sum(m.activations)) },
+    { k: 'Paquetes despachados en el mes', v: m.packages.map(n), t: n(sum(m.packages)) },
+    { k: 'Merchants que despacharon en el mes', v: m.shippers.map(n), t: '–' },
+    { k: 'CVR a 14 días', v: m.cvr14.map((x) => pct(x, 1)), t: pct(sum(m.conv14), sum(m.base14)) },
+  ];
+  return rows;
+}
+
 function Bars({ items, max }) {
   return (
     <div className="bars">
@@ -186,6 +230,47 @@ export default function Home() {
             {T.map((t) => (
               <TriggerCard t={t} key={t.nombre} />
             ))}
+          </div>
+        </section>
+
+        <section>
+          <h2>Comparativo mensual</h2>
+          <p className="muted">
+            Agosto cubre solo del 26 al 31 y noviembre llega al 30. Las views, los merchants y el CTR se cuentan por mes
+            de la view; las activaciones, por mes en que el merchant tuvo su primera señal de uso de Envío Nube; los paquetes,
+            por mes de posteo de los merchants convertidos. El CVR a 14 días mide qué parte de los merchants sin Envío Nube previo
+            activó dentro de los 14 días de su primera view, y solo incluye primeras views con 14 días completos antes del corte
+            ({'hasta el 16 de noviembre'}), para que los meses sean comparables.
+          </p>
+          <div className="card">
+            <h3>Consolidado</h3>
+            <MonthTable m={mo.all} rows={monthRows(mo.all, A, { merchants: n(A.merchants) })} />
+          </div>
+          <div className="stack">
+            <div className="card">
+              <h3>Agregar medio de envío</h3>
+              <MonthTable m={mo.t1} rows={monthRows(mo.t1, data.t1, { merchants: n(data.t1.merchants) })} />
+            </div>
+            <div className="card">
+              <h3>Agregar envío personalizado</h3>
+              <MonthTable m={mo.t2} rows={monthRows(mo.t2, data.t2, { merchants: n(data.t2.merchants) })} />
+            </div>
+          </div>
+          <div className="grid2">
+            <article className="card insight">
+              <h3>La respuesta al in-app se mantiene estable</h3>
+              <p>
+                El CVR a 14 días se movió entre {pct(Math.min(...mo.all.cvr14), 1, 1)} y {pct(Math.max(...mo.all.cvr14), 1, 1)} en los cuatro meses, y el CTR entre {pct(Math.min(...mo.all.ctr), 1, 1)} y {pct(Math.max(...mo.all.ctr), 1, 1)}.
+                La respuesta de la audiencia al mensaje se mantuvo estable.
+              </p>
+            </article>
+            <article className="card insight">
+              <h3>Más activaciones y paquetes con menos views</h3>
+              <p>
+                Octubre tuvo {n(mo.all.views[2])} views y {n(mo.all.activations[2])} activaciones; noviembre, {n(mo.all.views[3])} views y {n(mo.all.activations[3])} activaciones.
+                Los paquetes pasaron de {n(mo.all.packages[1])} en septiembre a {n(mo.all.packages[3])} en noviembre, porque se suman los merchants que activaron en meses previos.
+              </p>
+            </article>
           </div>
         </section>
 
@@ -294,7 +379,7 @@ export default function Home() {
             <li><strong>Atribución:</strong> una conversión se atribuye a una sola comunicación: la última que el merchant visualizó hasta el día de su activación (inclusive). Los {n(data.attribution.duplicated)} merchants que vieron ambos triggers antes de activar se asignan por la view más reciente; así las conversiones y los paquetes por trigger suman el consolidado. El CVR de cada trigger usa como denominador todos los merchants sin Envío Nube previo que lo vieron, aunque también hayan visto el otro; por eso las bases por trigger no suman la base consolidada.</li>
             <li><strong>Conversión:</strong> merchant sin Envío Nube previo con una primera señal de uso (pedido con Envío Nube elegido o primera etiqueta) en la fecha de su primera view o después, y hasta el {meta.corte}. CVR = conversiones / merchants sin Envío Nube previo. No hay una fecha de configuración disponible: un merchant que configuró antes de la view y vendió después cuenta como conversión. Sin atribución causal, incluye activaciones que podrían haber ocurrido igual.</li>
             <li><strong>Paquetes:</strong> envíos de Envío Nube con fecha de posteo entre el {meta.activacion} y el {meta.corte}, de los merchants convertidos. Incluye envíos asociados a pedidos y envíos avulsos.</li>
-            <li><strong>Diferencias entre fuentes:</strong> las views de la API de Userflow y del export coinciden. Los merchants únicos difieren levemente: la API reporta {n(data.api.merchantsT1)} y {n(data.api.merchantsT2)}, contra {n(data.export.merchantsT1)} y {n(data.export.merchantsT2)} del export. El tablero usa los del export, porque son los que se cruzan por Store ID con Databricks. Views únicas del consolidado = suma de ambos triggers menos {n(data.overlap.users)} usuarios del export que vieron los dos.</li>
+            <li><strong>Diferencias entre fuentes:</strong> las views de la API de Userflow y del export de sesiones coinciden ({n(data.export.sessionsT1)} y {n(data.export.sessionsT2)}). Los clics del export (sesiones cerradas con Activar o Conocer más) difieren levemente de los de la API, por lo que el tablero usa la API para los clics por botón y el export para el cruce por Store ID con Databricks. Views únicas del consolidado = suma de ambos triggers menos {n(data.overlap.users)} usuarios del export que vieron los dos.</li>
             <li><strong>Límites:</strong> el export no distingue Activar de Conocer más por merchant; “hizo clic” es cualquiera de los dos. La fecha de los eventos es diaria, por lo que una activación el mismo día de la primera view ({n(A.days[0])} casos) cuenta como conversión.</li>
           </ul>
         </section>
