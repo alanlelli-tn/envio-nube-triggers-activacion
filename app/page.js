@@ -143,9 +143,9 @@ function monthRows(m, merchantsTotal) {
     { k: 'Activaciones del mes', v: m.activations.map(n), t: n(sum(m.activations)) },
     {
       k: 'CVR del mes',
-      note: 'activaciones del mes / merchants impactados',
-      v: m.activations.map((x, i) => pct(x, m.merchants[i])),
-      t: pct(sum(m.activations), merchantsTotal),
+      note: 'activaciones del mes / merchants sin Envío Nube previo (por mes de su primera view)',
+      v: m.activations.map((x, i) => pct(x, m.cohortBase[i])),
+      t: pct(sum(m.activations), sum(m.cohortBase)),
     },
     {
       k: 'Paquetes despachados',
@@ -256,9 +256,10 @@ export default function Home() {
           <p className="muted">
             Agosto cubre solo del 26 al 31 y noviembre llega al 30. Views, merchants impactados, merchants vistos por
             primera vez y CTR se cuentan por mes de la view. Las activaciones se cuentan por el mes en que el merchant tuvo
-            su primera señal de uso de Envío Nube. El CVR del mes es activaciones del mes / merchants impactados del mes:
-            incluye activaciones de merchants que vieron el in-app en meses anteriores y a quienes ya usaban Envío Nube
-            entre los impactados, por eso no es comparable con el CVR general (activaciones / merchants sin Envío Nube previo).
+            su primera señal de uso de Envío Nube. El CVR del mes es activaciones del mes / merchants sin Envío Nube previo,
+            agrupados por el mes de su primera view: el total coincide con el CVR general. Como las activaciones
+            se cuentan por mes de activación, incluyen merchants que vieron el in-app en meses anteriores, por lo que
+            el CVR de cada mes no mide la respuesta de ese mes por separado.
             Los paquetes y los merchants que despacharon se asignan al mes de activación y cuentan todo el histórico desde
             esa activación hasta el corte, no solo lo despachado en el mes.
           </p>
@@ -287,7 +288,7 @@ export default function Home() {
             <article className="card insight">
               <h3>El CVR del mes sube, con menos views</h3>
               <p>
-                Pasó de {pct(mo.all.activations[1], mo.all.merchants[1])} en septiembre a {pct(mo.all.activations[3], mo.all.merchants[3])} en noviembre.
+                Pasó de {pct(mo.all.activations[1], mo.all.cohortBase[1])} en septiembre a {pct(mo.all.activations[3], mo.all.cohortBase[3])} en noviembre.
                 Incluye activaciones de merchants que vieron el in-app en meses anteriores, por lo que no mide la respuesta de cada mes por separado.
               </p>
             </article>
