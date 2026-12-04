@@ -104,44 +104,62 @@ function TriggerCard({ t }) {
 
 const MESES = ['Ago (26 al 31)', 'Sep', 'Oct', 'Nov'];
 
-function MonthTable({ m, total, rows }) {
+function MonthTable({ rows }) {
   return (
     <div className="table-scroll">
-    <table className="compact monthly">
-      <thead>
-        <tr>
-          <th></th>
-          {MESES.map((x) => <th key={x}>{x}</th>)}
-          <th>Total</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.k}>
-            <th scope="row">{r.k}</th>
-            {r.v.map((x, i) => <td key={i}>{x}</td>)}
-            <td><strong>{r.t}</strong></td>
+      <table className="compact monthly">
+        <thead>
+          <tr>
+            <th></th>
+            {MESES.map((x) => <th key={x}>{x}</th>)}
+            <th>Total</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.k}>
+              <th scope="row">
+                {r.k}
+                {r.note ? <span className="row-sub">{r.note}</span> : null}
+              </th>
+              {r.v.map((x, i) => <td key={i}>{x}</td>)}
+              <td><strong>{r.t}</strong></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-function monthRows(m, d, { merchants }) {
+function monthRows(m, merchantsTotal) {
   const sum = (a) => a.reduce((x, y) => x + y, 0);
-  const rows = [
+  const clicksTotal = sum(m.clicksActivar) + sum(m.clicksConocer);
+  return [
     { k: 'Views', v: m.views.map(n), t: n(sum(m.views)) },
-    { k: 'Merchants impactados', v: m.merchants.map(n), t: merchants },
+    { k: 'Merchants impactados', v: m.merchants.map(n), t: n(merchantsTotal) },
     { k: 'Merchants vistos por primera vez', v: m.newMerchants.map(n), t: n(sum(m.newMerchants)) },
-    { k: 'CTR', v: m.ctr.map((x) => pct(x, 1)), t: pct(m.clicksActivar.concat(m.clicksConocer).reduce((a, b) => a + b, 0), sum(m.views)) },
+    { k: 'CTR', v: m.ctr.map((x) => pct(x, 1)), t: pct(clicksTotal, sum(m.views)) },
     { k: 'Activaciones del mes', v: m.activations.map(n), t: n(sum(m.activations)) },
-    { k: 'Paquetes despachados en el mes', v: m.packages.map(n), t: n(sum(m.packages)) },
-    { k: 'Merchants que despacharon en el mes', v: m.shippers.map(n), t: '–' },
-    { k: 'CVR a 14 días', v: m.cvr14.map((x) => pct(x, 1)), t: pct(sum(m.conv14), sum(m.base14)) },
+    {
+      k: 'CVR del mes',
+      note: 'activaciones del mes / merchants impactados',
+      v: m.activations.map((x, i) => pct(x, m.merchants[i])),
+      t: pct(sum(m.activations), merchantsTotal),
+    },
+    {
+      k: 'Paquetes despachados',
+      note: 'histórico desde la activación, por mes de activación (no solo los del mes)',
+      v: m.pkgHist.map(n),
+      t: n(sum(m.pkgHist)),
+    },
+    {
+      k: 'Merchants que despacharon',
+      note: 'al menos un paquete desde la activación, por mes de activación (no solo los del mes)',
+      v: m.shippersHist.map(n),
+      t: n(sum(m.shippersHist)),
+    },
   ];
-  return rows;
 }
 
 function Bars({ items, max }) {
@@ -236,39 +254,41 @@ export default function Home() {
         <section>
           <h2>Comparativo mensual</h2>
           <p className="muted">
-            Agosto cubre solo del 26 al 31 y noviembre llega al 30. Las views, los merchants y el CTR se cuentan por mes
-            de la view; las activaciones, por mes en que el merchant tuvo su primera señal de uso de Envío Nube; los paquetes,
-            por mes de posteo de los merchants convertidos. El CVR a 14 días mide qué parte de los merchants sin Envío Nube previo
-            activó dentro de los 14 días de su primera view, y solo incluye primeras views con 14 días completos antes del corte
-            ({'hasta el 16 de noviembre'}), para que los meses sean comparables.
+            Agosto cubre solo del 26 al 31 y noviembre llega al 30. Views, merchants impactados, merchants vistos por
+            primera vez y CTR se cuentan por mes de la view. Las activaciones se cuentan por el mes en que el merchant tuvo
+            su primera señal de uso de Envío Nube. El CVR del mes es activaciones del mes / merchants impactados del mes:
+            incluye activaciones de merchants que vieron el in-app en meses anteriores y a quienes ya usaban Envío Nube
+            entre los impactados, por eso no es comparable con el CVR general (activaciones / merchants sin Envío Nube previo).
+            Los paquetes y los merchants que despacharon se asignan al mes de activación y cuentan todo el histórico desde
+            esa activación hasta el corte, no solo lo despachado en el mes.
           </p>
           <div className="card">
             <h3>Consolidado</h3>
-            <MonthTable m={mo.all} rows={monthRows(mo.all, A, { merchants: n(A.merchants) })} />
+            <MonthTable rows={monthRows(mo.all, A.merchants)} />
           </div>
           <div className="stack">
             <div className="card">
               <h3>Agregar medio de envío</h3>
-              <MonthTable m={mo.t1} rows={monthRows(mo.t1, data.t1, { merchants: n(data.t1.merchants) })} />
+              <MonthTable rows={monthRows(mo.t1, data.t1.merchants)} />
             </div>
             <div className="card">
               <h3>Agregar envío personalizado</h3>
-              <MonthTable m={mo.t2} rows={monthRows(mo.t2, data.t2, { merchants: n(data.t2.merchants) })} />
+              <MonthTable rows={monthRows(mo.t2, data.t2.merchants)} />
             </div>
           </div>
           <div className="grid2">
             <article className="card insight">
-              <h3>La respuesta al in-app se mantiene estable</h3>
+              <h3>El CTR se mantiene estable</h3>
               <p>
-                El CVR a 14 días se movió entre {pct(Math.min(...mo.all.cvr14), 1, 1)} y {pct(Math.max(...mo.all.cvr14), 1, 1)} en los cuatro meses, y el CTR entre {pct(Math.min(...mo.all.ctr), 1, 1)} y {pct(Math.max(...mo.all.ctr), 1, 1)}.
-                La respuesta de la audiencia al mensaje se mantuvo estable.
+                Entre agosto y noviembre el CTR se movió entre {pct(Math.min(...mo.all.ctr), 1, 1)} y {pct(Math.max(...mo.all.ctr), 1, 1)}.
+                Las views bajaron de {n(mo.all.views[1])} en septiembre a {n(mo.all.views[3])} en noviembre.
               </p>
             </article>
             <article className="card insight">
-              <h3>Más activaciones y paquetes con menos views</h3>
+              <h3>El CVR del mes sube, con menos views</h3>
               <p>
-                Octubre tuvo {n(mo.all.views[2])} views y {n(mo.all.activations[2])} activaciones; noviembre, {n(mo.all.views[3])} views y {n(mo.all.activations[3])} activaciones.
-                Los paquetes pasaron de {n(mo.all.packages[1])} en septiembre a {n(mo.all.packages[3])} en noviembre, porque se suman los merchants que activaron en meses previos.
+                Pasó de {pct(mo.all.activations[1], mo.all.merchants[1])} en septiembre a {pct(mo.all.activations[3], mo.all.merchants[3])} en noviembre.
+                Incluye activaciones de merchants que vieron el in-app en meses anteriores, por lo que no mide la respuesta de cada mes por separado.
               </p>
             </article>
           </div>
